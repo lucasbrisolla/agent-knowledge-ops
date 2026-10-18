@@ -14,12 +14,12 @@ from .core import (
 )
 
 __all__ = [
-    "ProductSpec",
     "DEFAULT_TARGET_USER",
     "PRODUCT_STATUSES",
     "RECOMMENDED_FORMS",
     "STATE_VALUES",
     "VERIFICATION_VALUES",
+    "ProductSpec",
     "create_from_spec",
     "create_product",
     "load_spec",

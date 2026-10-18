@@ -7,14 +7,14 @@ import argparse
 import json
 import re
 import sys
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from source_project import ensure_layout  # noqa: E402
+from source_project import ensure_layout
 
 
 def main() -> int:
@@ -89,7 +89,7 @@ def render_source_manifest(
         "source_name": book_title,
         "source_url": source,
         "owner": "",
-        "created": date.today().isoformat(),
+        "created": datetime.now(timezone.utc).astimezone().date().isoformat(),
         "status": "novo",
         "target_agents": [target_agent],
         "probable_outputs": [],

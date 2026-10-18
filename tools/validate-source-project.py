@@ -7,12 +7,11 @@ import argparse
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from source_project import validate_project  # noqa: E402
+from source_project import validate_project
 
 
 def main(argv: list[str] | None = None) -> int:

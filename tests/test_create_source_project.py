@@ -5,7 +5,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "create-source-project.py"
 
@@ -37,6 +36,7 @@ class CreateSourceProjectTemplateTest(unittest.TestCase):
                         cwd=ROOT,
                         text=True,
                         capture_output=True,
+                        check=False,
                     )
 
                     self.assertEqual(result.returncode, 0, result.stderr)

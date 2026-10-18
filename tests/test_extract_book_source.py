@@ -6,7 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "tools" / "extract-book-source.py"
 
@@ -145,6 +144,7 @@ def _run_cli(
         env=environment,
         text=True,
         capture_output=True,
+        check=False,
     )
 
 

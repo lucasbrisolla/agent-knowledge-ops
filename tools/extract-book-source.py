@@ -11,14 +11,14 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from source_project import validate_project as validate_source_project  # noqa: E402
+from source_project import validate_project as validate_source_project
 
 
 class IntakeError(RuntimeError):
@@ -201,7 +201,7 @@ def render_book_index(metadata: dict[str, object], sources: list[str]) -> str:
         "",
         "## Intake",
         "",
-        f"- Data: `{date.today().isoformat()}`",
+        f"- Data: `{datetime.now(timezone.utc).astimezone().date().isoformat()}`",
         f"- Fonte(s) solicitada(s): {', '.join(f'`{source}`' for source in sources)}",
         f"- Formato detectado: `{escape_table_cell(metadata.get('format'))}`",
         f"- Método de extração: `{escape_table_cell(metadata.get('extraction_method'))}`",
@@ -291,7 +291,7 @@ def materialize(
             metadata = dict(output.metadata)
             metadata["output_text"] = str(text_path)
             metadata["intake_tool"] = "book-to-skill"
-            metadata["intake_date"] = date.today().isoformat()
+            metadata["intake_date"] = datetime.now(timezone.utc).astimezone().date().isoformat()
             staged_metadata.write_text(
                 json.dumps(metadata, indent=2, ensure_ascii=False) + "\n",
                 encoding="utf-8",

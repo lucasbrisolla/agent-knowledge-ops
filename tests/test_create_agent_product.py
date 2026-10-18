@@ -5,7 +5,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "create-agent-product.py"
 VALIDATOR = ROOT / "tools" / "validate-agent-product.py"
@@ -36,6 +35,7 @@ class CreateAgentProductTest(unittest.TestCase):
                 cwd=ROOT,
                 text=True,
                 capture_output=True,
+                check=False,
             )
 
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -74,6 +74,7 @@ class CreateAgentProductTest(unittest.TestCase):
                 cwd=ROOT,
                 text=True,
                 capture_output=True,
+                check=False,
             )
             self.assertEqual(create.returncode, 0, create.stderr)
 
@@ -82,6 +83,7 @@ class CreateAgentProductTest(unittest.TestCase):
                 cwd=ROOT,
                 text=True,
                 capture_output=True,
+                check=False,
             )
 
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -113,6 +115,7 @@ class CreateAgentProductTest(unittest.TestCase):
                 cwd=ROOT,
                 text=True,
                 capture_output=True,
+                check=False,
             )
 
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -132,6 +135,7 @@ class CreateAgentProductTest(unittest.TestCase):
                 cwd=ROOT,
                 text=True,
                 capture_output=True,
+                check=False,
             )
 
             self.assertNotEqual(result.returncode, 0)

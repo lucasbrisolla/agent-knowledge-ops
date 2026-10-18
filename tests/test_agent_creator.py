@@ -1,12 +1,11 @@
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-import subprocess
 
 from agent_creator.core import create_from_spec, load_spec, validate_product
-
 
 VALID_SPEC = """---
 product_id: "value-ops"
@@ -49,6 +48,7 @@ class AgentCreatorTest(unittest.TestCase):
                 cwd=Path(__file__).resolve().parents[1],
                 text=True,
                 capture_output=True,
+                check=False,
             )
 
             self.assertEqual(result.returncode, 0, result.stderr)

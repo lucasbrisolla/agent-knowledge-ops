@@ -7,7 +7,6 @@ from pathlib import Path
 
 from source_project import validate_project
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "create-book-collection.py"
 
@@ -34,6 +33,7 @@ class CreateBookCollectionTest(unittest.TestCase):
                 cwd=ROOT,
                 text=True,
                 capture_output=True,
+                check=False,
             )
 
             self.assertEqual(result.returncode, 0, result.stderr)

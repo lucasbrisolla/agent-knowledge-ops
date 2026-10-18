@@ -6,14 +6,14 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from source_project import ensure_layout  # noqa: E402
+from source_project import ensure_layout
 
 TEMPLATES = {
     "youtube": {
@@ -156,7 +156,7 @@ source_type: "{source_type}"
 source_name: "{source_name}"
 source_url: "{source_url}"
 owner: ""
-created: "{date.today().isoformat()}"
+created: "{datetime.now(timezone.utc).astimezone().date().isoformat()}"
 status: "novo"
 target_agents:
 {agents}

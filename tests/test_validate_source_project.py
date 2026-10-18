@@ -5,7 +5,6 @@ from pathlib import Path
 
 from source_project import validate_project
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CREATE = ROOT / "tools" / "create-source-project.py"
 VALIDATE = ROOT / "tools" / "validate-source-project.py"
@@ -26,6 +25,7 @@ def test_created_book_project_satisfies_the_source_contract(tmp_path: Path) -> N
         cwd=ROOT,
         text=True,
         capture_output=True,
+        check=False,
     )
 
     assert created.returncode == 0, created.stderr
@@ -40,6 +40,7 @@ def test_created_book_project_satisfies_the_source_contract(tmp_path: Path) -> N
         cwd=ROOT,
         text=True,
         capture_output=True,
+        check=False,
     )
     assert validated.returncode == 0, validated.stderr
     assert "Projeto de fonte válido" in validated.stdout

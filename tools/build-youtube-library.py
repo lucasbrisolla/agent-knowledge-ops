@@ -16,8 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from source_project import validate_project  # noqa: E402
-
+from source_project import validate_project
 
 VIDEO_URL = "https://www.youtube.com/watch?v={video_id}"
 
@@ -204,7 +203,7 @@ def find_subtitle(raw_dir: Path, video_id: str) -> Path | None:
             return (1, name)
         return (2, name)
 
-    return sorted(candidates, key=rank)[0]
+    return min(candidates, key=rank)
 
 
 def write_video_note(note: VideoNote, metadata: dict, overwrite: bool) -> None:

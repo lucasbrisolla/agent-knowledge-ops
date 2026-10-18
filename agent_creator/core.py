@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
-
 
 PRODUCT_DIRECTORIES = [
     "_method-wiki",
@@ -113,7 +112,7 @@ class ProductSpec:
             "VERIFICATION_NEEDED": self.verification_needed,
             "RECOMMENDED_FORM": self.recommended_form,
             "STATUS": self.status,
-            "TODAY": date.today().isoformat(),
+            "TODAY": datetime.now(timezone.utc).astimezone().date().isoformat(),
         }
 
 

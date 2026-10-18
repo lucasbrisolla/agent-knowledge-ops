@@ -6,7 +6,6 @@ from pathlib import Path
 
 from source_project import validate_project
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CREATE = ROOT / "tools" / "create-source-project.py"
 BUILD = ROOT / "tools" / "build-youtube-library.py"
@@ -27,6 +26,7 @@ def test_builds_youtube_library_inside_a_source_project(tmp_path: Path) -> None:
         cwd=ROOT,
         text=True,
         capture_output=True,
+        check=False,
     )
     assert created.returncode == 0, created.stderr
 
@@ -57,6 +57,7 @@ def test_builds_youtube_library_inside_a_source_project(tmp_path: Path) -> None:
         cwd=ROOT,
         text=True,
         capture_output=True,
+        check=False,
     )
 
     assert result.returncode == 0, result.stderr
