@@ -1,0 +1,6 @@
+# Bibliotecas vêm de uv ou não estão instaladas aqui: import não encontrado não conta.
+[environment]
+extra-paths = ["tools"]
+
+[rules]
+import-not-found = "ignore"
