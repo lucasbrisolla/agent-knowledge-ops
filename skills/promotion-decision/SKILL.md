@@ -14,7 +14,8 @@ Use esta skill depois de uma destilação.
 3. Verificar se já existe algo parecido.
 4. Escolher camada de destino.
 5. Decidir entre enriquecer existente, criar novo, arquivar ou descartar.
-6. Registrar confiança e próximo teste.
+6. Registrar confiança e próximo teste. Listar o ID em "### Promover Agora" da matriz e rodar `python3 tools/sync-source-coverage.py projeto`.
+7. Se existir artefato derivado (HTML, painel, nota-resumo), rodar `python3 tools/check-promotion-coverage.py projeto artefato`: cada ID promovido precisa estar coberto ou excluído de propósito.
 
 ## Camadas
 

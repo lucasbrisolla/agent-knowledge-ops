@@ -224,3 +224,79 @@ def test_extract_book_source_rejects_incomplete_project(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert "raw" in result.stderr
     assert "library" in result.stderr
+
+
+def _fake_pdftotext(directory: Path, body: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    script = directory / "pdftotext"
+    script.write_text(
+        "#!/bin/sh\n"
+        # argumentos: -layout <pdf> <destino>
+        f"printf '%s\\n' '{body}' > \"$3\"\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return directory
+
+
+def test_extract_book_source_extracts_the_neighbouring_pdf_for_tables(tmp_path: Path) -> None:
+    project = _create_project(tmp_path)
+    extractor = _create_fake_extractor(tmp_path)
+    source = tmp_path / "sample-book.md"
+    source.write_text("# Sample book\n", encoding="utf-8")
+    (tmp_path / "sample-book.pdf").write_bytes(b"%PDF-1.4\n")
+    fake_bin = _fake_pdftotext(tmp_path / "bin", "BRA 81% 114% 38%")
+
+    environment_path = f"{fake_bin}{os.pathsep}{os.environ['PATH']}"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(CLI),
+            str(project),
+            str(source),
+            "--extractor-root",
+            str(extractor),
+        ],
+        cwd=ROOT,
+        env={**os.environ, "PATH": environment_path, "FAKE_ARGUMENT_LOG": str(tmp_path / "arguments.json")},
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "BRA 81%" in (project / "raw" / "pdf_layout.txt").read_text(encoding="utf-8")
+    index = (project / "library" / "book-index.md").read_text(encoding="utf-8")
+    assert "## Tabelas E Figuras" in index
+    assert "raw/pdf_layout.txt" in index
+    metadata = json.loads((project / "raw" / "metadata.json").read_text(encoding="utf-8"))
+    assert metadata["pdf_companion"]["words"] == 4
+
+
+def test_extract_book_source_warns_when_there_is_no_pdf_companion(tmp_path: Path) -> None:
+    project = _create_project(tmp_path)
+    extractor = _create_fake_extractor(tmp_path)
+    source = tmp_path / "sample-book.md"
+    source.write_text("# Sample book\n", encoding="utf-8")
+
+    result = _run_cli(project, source, extractor, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    index = (project / "library" / "book-index.md").read_text(encoding="utf-8")
+    assert "Sem PDF vizinho" in index
+    assert "não aparecem em `raw/full_text.txt`" in index
+    assert not (project / "raw" / "pdf_layout.txt").exists()
+
+
+def test_book_index_maps_every_chapter_with_line_ranges(tmp_path: Path) -> None:
+    project = _create_project(tmp_path)
+    extractor = _create_fake_extractor(tmp_path)
+    source = tmp_path / "sample-book.md"
+    source.write_text("# Sample book\n", encoding="utf-8")
+
+    result = _run_cli(project, source, extractor, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    index = (project / "library" / "book-index.md").read_text(encoding="utf-8")
+    assert "## Mapa De Capítulos" in index
+    assert "| Cap. | Título | Linhas |" in index

@@ -134,6 +134,10 @@ def validate_project(project: Path) -> SourceProjectReport:
         if "| ID |" not in content:
             errors.append("promotion-matrix.md não contém a tabela de decisões esperada")
 
+    from .coverage import coverage_warnings
+
+    warnings.extend(coverage_warnings(project))
+
     if (project / "raw").is_dir() and not any((project / "raw").iterdir()):
         warnings.append("raw/ está vazio")
     if (project / "library").is_dir() and not any((project / "library").iterdir()):

@@ -19,6 +19,57 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from source_project import validate_project as validate_source_project
+from source_project.book_text import detect_chapters
+
+DEFAULT_EXTRACTOR_ROOT = ROOT / "vendor" / "book-to-skill"
+
+# O extrator roda como processo externo. Filtre nomes associados a credenciais
+# antes de repassar o ambiente; isso reduz exposição, mas não isola o processo.
+SENSITIVE_ENV_MARKERS = (
+    "API_KEY",
+    "APIKEY",
+    "ACCESS_KEY",
+    "SECRET",
+    "TOKEN",
+    "PASSWORD",
+    "PASSWD",
+    "CREDENTIAL",
+    "AUTH",
+    "PRIVATE_KEY",
+    "PRIVATEKEY",
+    "DATABASE_URL",
+    "DATABASE_DSN",
+    "DB_URL",
+    "DB_DSN",
+    "REDIS_URL",
+    "MONGO_URI",
+    "MONGODB_URI",
+    "POSTGRES_URL",
+    "MYSQL_URL",
+    "DSN",
+    "CONNECTION_STRING",
+    "AWS_",
+    "AZURE_",
+    "GOOGLE_",
+    "GCP_",
+    "CLOUDSDK_",
+    "VERCEL_",
+    "NETLIFY_",
+    "GITHUB_",
+    "GH_",
+    "OPENAI_",
+    "ANTHROPIC_",
+    "GEMINI_",
+    "SUPABASE_",
+    "STRIPE_",
+    "TWILIO_",
+    "DOCKER_AUTH",
+    "PIP_INDEX_URL",
+    "PIP_EXTRA_INDEX_URL",
+    "NPM_CONFIG_",
+    "KUBECONFIG",
+    "KUBE_CONFIG",
+)
 
 
 class IntakeError(RuntimeError):
@@ -41,6 +92,49 @@ class ExtractorOutput:
     metadata: dict[str, object]
 
 
+PDF_LAYOUT_NAME = "pdf_layout.txt"
+PDF_LAYOUT_TIMEOUT_SECONDS = 180
+PDF_DIVERGENCE_LIMIT = 0.20
+
+
+def find_pdf_companion(sources: list[str]) -> Path | None:
+    """PDF vizinho (mesmo nome) de uma fonte que não é PDF, quando existir."""
+
+    for source in sources:
+        path = Path(source).expanduser()
+        if path.suffix.lower() == ".pdf" or not path.is_file():
+            continue
+        companion = path.with_suffix(".pdf")
+        if companion.is_file():
+            return companion
+    return None
+
+
+def extract_pdf_layout(pdf: Path, destination: Path) -> str | None:
+    """Extrai o PDF com `pdftotext -layout`. Devolve o motivo da falha, ou None."""
+
+    tool = shutil.which("pdftotext")
+    if tool is None:
+        return "pdftotext não está instalado"
+    try:
+        result = subprocess.run(
+            [tool, "-layout", str(pdf), str(destination)],
+            capture_output=True,
+            text=True,
+            timeout=PDF_LAYOUT_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"pdftotext falhou: {exc}"
+    if result.returncode or not destination.is_file():
+        return f"pdftotext terminou com código {result.returncode}"
+    return None
+
+
+def word_count(path: Path) -> int:
+    return len(path.read_text(encoding="utf-8", errors="replace").split())
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -57,7 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--extractor-root",
         default="",
-        help="Pasta do book-to-skill; alternativa: BOOK_TO_SKILL_ROOT",
+        help="Pasta do book-to-skill (padrão: vendor/book-to-skill; ou BOOK_TO_SKILL_ROOT)",
     )
     parser.add_argument(
         "--mode",
@@ -80,12 +174,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def resolve_extractor_script(explicit_root: str) -> Path:
-    root_value = explicit_root or os.environ.get("BOOK_TO_SKILL_ROOT", "")
-    if not root_value:
-        raise IntakeError(
-            "extrator não configurado; use --extractor-root ou "
-            "defina BOOK_TO_SKILL_ROOT"
-        )
+    root_value = (
+        explicit_root
+        or os.environ.get("BOOK_TO_SKILL_ROOT", "")
+        or str(DEFAULT_EXTRACTOR_ROOT)
+    )
 
     root = Path(root_value).expanduser()
     script = root / "scripts" / "extract.py"
@@ -109,7 +202,11 @@ def artifact_paths(project: Path) -> tuple[Path, Path, Path]:
 
 
 def validate_output_state(project: Path, overwrite: bool) -> None:
-    existing = [path for path in artifact_paths(project) if path.exists()]
+    existing = [
+        path
+        for path in (*artifact_paths(project), project / "raw" / PDF_LAYOUT_NAME)
+        if path.exists()
+    ]
     if existing and not overwrite:
         names = ", ".join(str(path.relative_to(project)) for path in existing)
         raise IntakeError(
@@ -133,7 +230,12 @@ def run_extractor(
         "--install-missing",
         install_missing,
     ]
-    environment = os.environ.copy()
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name != "BOOK_TO_SKILL_ROOT"
+        and not any(marker in name.upper() for marker in SENSITIVE_ENV_MARKERS)
+    }
     environment["BOOK_SKILL_WORKDIR"] = str(workdir)
 
     result = subprocess.run(
@@ -179,7 +281,12 @@ def escape_table_cell(value: object) -> str:
     return as_text(value).replace("|", "\\|").replace("\n", " ")
 
 
-def render_book_index(metadata: dict[str, object], sources: list[str]) -> str:
+def render_book_index(
+    metadata: dict[str, object],
+    sources: list[str],
+    text: str = "",
+    pdf_note: str = "",
+) -> str:
     source_entries = metadata.get("sources")
     if not isinstance(source_entries, list):
         source_entries = []
@@ -242,7 +349,40 @@ def render_book_index(metadata: dict[str, object], sources: list[str]) -> str:
     else:
         lines.append("| não informado | não informado | não informado | 0 | 0 | não |")
 
-    lines.extend(["", "## Capítulos Detectados", ""])
+    chapters = detect_chapters(text) if text else []
+    lines.extend(["", "## Mapa De Capítulos", ""])
+    if chapters:
+        lines.extend(
+            [
+                "Linhas de `raw/full_text.txt`. Para ler um capítulo sem descrições de gráfico:",
+                "`python3 tools/book-chapter.py caminho/do/projeto N`.",
+                "",
+                "| Cap. | Título | Linhas |",
+                "|---:|---|---|",
+            ]
+        )
+        for chapter in chapters:
+            lines.append(
+                f"| {chapter.number} | {escape_table_cell(chapter.title or '(sem título)')} | {chapter.start}-{chapter.end} |"
+            )
+        detected = metadata.get("chapters_detected")
+        if isinstance(detected, int) and detected != len(chapters):
+            lines.extend(
+                [
+                    "",
+                    f"Aviso: o extrator contou {detected} capítulos e este mapa tem {len(chapters)}. Conferir o texto.",
+                ]
+            )
+    else:
+        lines.append("Nenhum cabeçalho de capítulo (\"CAPÍTULO N\") foi detectado no texto.")
+
+    lines.extend(["", "## Tabelas E Figuras", ""])
+    lines.extend(pdf_note.splitlines() if pdf_note else [
+        "Sem PDF vizinho. Em EPUB, tabelas e gráficos costumam ser imagem e **não aparecem em `raw/full_text.txt`**.",
+        "Antes de afirmar que o livro não traz um dado, procurar a versão em PDF.",
+    ])
+
+    lines.extend(["", "## Capítulos Detectados (amostra do extrator)", ""])
     if headings:
         lines.extend(f"- {heading}" for heading in headings)
     else:
@@ -289,6 +429,34 @@ def materialize(
 
             shutil.copyfile(output.text_path, staged_text)
             metadata = dict(output.metadata)
+            staged_layout = staging_path / PDF_LAYOUT_NAME
+            pdf_note = ""
+            companion = find_pdf_companion(sources)
+            if companion is not None:
+                failure = extract_pdf_layout(companion, staged_layout)
+                if failure:
+                    pdf_note = f"PDF vizinho encontrado ({companion.name}), mas a extração falhou: {failure}."
+                    metadata["pdf_companion"] = {"path": str(companion), "error": failure}
+                else:
+                    main_words = int(metadata.get("words") or 0) or word_count(staged_text)
+                    pdf_words = word_count(staged_layout)
+                    metadata["pdf_companion"] = {
+                        "path": str(companion),
+                        "layout_text": str(project / "raw" / PDF_LAYOUT_NAME),
+                        "words": pdf_words,
+                    }
+                    pdf_note = (
+                        f"PDF vizinho extraído com layout para `raw/{PDF_LAYOUT_NAME}` "
+                        f"({pdf_words} palavras; texto principal: {main_words}).\n"
+                        "Em EPUB, tabelas e gráficos costumam ser imagem e não aparecem em `raw/full_text.txt`. "
+                        f"Para dados tabulares, buscar siglas e rótulos em `raw/{PDF_LAYOUT_NAME}` "
+                        "(por exemplo, a coluna de um país aparece como sigla, não como nome)."
+                    )
+                    if main_words and abs(pdf_words - main_words) / main_words > PDF_DIVERGENCE_LIMIT:
+                        pdf_note += (
+                            f"\n\nAviso: as contagens de palavras divergem mais de {int(PDF_DIVERGENCE_LIMIT * 100)}% "
+                            "entre o texto principal e o PDF. Há conteúdo em só uma das versões."
+                        )
             metadata["output_text"] = str(text_path)
             metadata["intake_tool"] = "book-to-skill"
             metadata["intake_date"] = datetime.now(timezone.utc).astimezone().date().isoformat()
@@ -297,17 +465,22 @@ def materialize(
                 encoding="utf-8",
             )
             staged_index.write_text(
-                render_book_index(metadata, sources), encoding="utf-8"
+                render_book_index(
+                    metadata,
+                    sources,
+                    text=staged_text.read_text(encoding="utf-8", errors="replace"),
+                    pdf_note=pdf_note,
+                ),
+                encoding="utf-8",
             )
-            commit_artifacts(
-                {
-                    text_path: staged_text,
-                    metadata_path: staged_metadata,
-                    index_path: staged_index,
-                },
-                staging_path,
-                overwrite,
-            )
+            to_install = {
+                text_path: staged_text,
+                metadata_path: staged_metadata,
+                index_path: staged_index,
+            }
+            if staged_layout.is_file():
+                to_install[project / "raw" / PDF_LAYOUT_NAME] = staged_layout
+            commit_artifacts(to_install, staging_path, overwrite)
 
     return text_path, metadata_path, index_path
 

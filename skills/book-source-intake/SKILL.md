@@ -25,13 +25,9 @@ Crie um projeto de fonte para livros quando ele ainda não existir:
 python3 tools/create-source-project.py caminho/do/projeto --template book
 ```
 
-O extrator do `book-to-skill` deve estar disponível. Neste ambiente:
-
-```bash
-export BOOK_TO_SKILL_ROOT=/home/lucas/Downloads/book-to-skill-master
-```
-
-Também é possível passar `--extractor-root` diretamente no comando.
+O extrator `book-to-skill` é um submódulo em `vendor/book-to-skill` e é usado
+por padrão. Após clonar o repositório: `git submodule update --init`.
+Para usar outro, passe `--extractor-root` ou defina `BOOK_TO_SKILL_ROOT`.
 
 ## Comando
 
@@ -41,13 +37,13 @@ python3 tools/extract-book-source.py \
   caminho/do/livro.epub
 ```
 
-Ou, sem variável de ambiente:
+Ou, com extrator explícito:
 
 ```bash
 python3 tools/extract-book-source.py \
   caminho/do/projeto \
   caminho/do/livro.pdf \
-  --extractor-root /home/lucas/Downloads/book-to-skill-master \
+  --extractor-root vendor/book-to-skill \
   --mode technical
 ```
 
@@ -60,10 +56,18 @@ modo `text` é suficiente para prosa com pouca estrutura técnica e é o padrão
 projeto/
   raw/
     full_text.txt
+    pdf_layout.txt      # só quando há um PDF com o mesmo nome ao lado do EPUB/DOCX
     metadata.json
   library/
-    book-index.md
+    book-index.md       # mapa de capítulos com a linha de cada um
 ```
+
+**Tabelas e gráficos.** Em EPUB, tabelas costumam ser imagem e **não entram em
+`raw/full_text.txt`**. Quando existe um PDF vizinho, o intake o extrai com
+`pdftotext -layout` para `raw/pdf_layout.txt`. Antes de afirmar que o livro não traz
+um dado (por exemplo, "o livro não cita o Brasil"), busque também no PDF e por siglas
+(uma coluna de país aparece como `BRA`, não como "Brasil"). O índice avisa quando não
+há PDF vizinho ou quando as contagens de palavras divergem mais de 20%.
 
 `metadata.json` preserva as métricas e fontes do extrator, com `output_text`
 apontando para o arquivo persistido em `raw/`.
@@ -72,7 +76,7 @@ apontando para o arquivo persistido em `raw/`.
 
 Depois do intake:
 
-1. Abrir `library/book-index.md`.
+1. Abrir `library/book-index.md` (mapa de capítulos e linhas).
 2. Confirmar a unidade de trabalho e o agente-alvo.
 3. Aplicar `book-distillation` a um capítulo ou seção.
 4. Registrar a decisão na matriz de promoção.

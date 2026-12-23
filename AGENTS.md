@@ -146,7 +146,7 @@ Extrair livro para um projeto de fonte:
 
 ```bash
 python3 tools/extract-book-source.py caminho/do/projeto caminho/do/livro.epub \
-  --extractor-root /home/lucas/Downloads/book-to-skill-master
+  --extractor-root vendor/book-to-skill
 ```
 
 O comando grava apenas `raw/full_text.txt`, `raw/metadata.json` e
